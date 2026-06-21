@@ -23,6 +23,7 @@ export function SiteFooter({ brand, academy }: { brand: string; academy?: { phon
             <li><Link href="/gallery" className="hover:text-primary">Gallery</Link></li>
             <li><Link href="/news" className="hover:text-primary">News</Link></li>
             <li><Link href="/contact" className="hover:text-primary">Contact</Link></li>
+            <li><Link href="/pay-fees" className="font-medium text-amber-600 hover:text-amber-700">Pay Fees Online</Link></li>
             <li><Link href="/login" className="hover:text-primary">Member Login</Link></li>
           </ul>
         </div>

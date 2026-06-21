@@ -40,6 +40,9 @@ export function SiteHeader({ brand }: { brand: string }) {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <Link href="/pay-fees" className="rounded-lg bg-amber-500 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-600">
+            Pay Fees
+          </Link>
           <Link href="/register" className="hidden rounded-lg border border-line px-3 py-2 text-sm font-medium hover:bg-surface-2 sm:inline-block">
             Register
           </Link>

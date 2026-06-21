@@ -22,6 +22,7 @@ export type ModuleKey =
   | "packages"
   | "fees"
   | "payments"
+  | "scholarships"
   | "evaluations"
   | "cms"
   | "banners"
@@ -59,7 +60,8 @@ export const MODULES: ModuleDef[] = [
   { key: "attendance", label: "Attendance", href: "/admin/attendance", group: "Operations" },
   { key: "packages", label: "Packages", href: "/admin/packages", group: "Finance" },
   { key: "fees", label: "Fees & Invoices", href: "/admin/fees", group: "Finance" },
-  { key: "payments", label: "Payments", href: "/admin/payments", group: "Finance" },
+  { key: "payments", label: "Payments & Ledger", href: "/admin/payments", group: "Finance" },
+  { key: "scholarships", label: "Discounts & Scholarships", href: "/admin/scholarships", group: "Finance" },
   { key: "cms", label: "Pages", href: "/admin/cms", group: "Website" },
   { key: "banners", label: "Banners", href: "/admin/banners", group: "Website" },
   { key: "events", label: "Events", href: "/admin/events", group: "Website" },

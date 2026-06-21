@@ -19,12 +19,23 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   const where: Prisma.FeeInvoiceWhereInput = { academyId };
   if (sp.status) where.status = sp.status as never;
 
-  const [invoices, agg, pending] = await Promise.all([
+  const now = new Date();
+  const startOfDay = new Date(now); startOfDay.setHours(0, 0, 0, 0);
+  const startOfWeek = new Date(startOfDay); startOfWeek.setDate(startOfDay.getDate() - ((startOfDay.getDay() + 6) % 7));
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const startOfYear = new Date(now.getFullYear(), 0, 1);
+  const paidWhere = { academyId, status: { in: ["PAID", "PARTIALLY_REFUNDED"] as never } };
+  const collected = (since?: Date) =>
+    prisma.payment.aggregate({ where: since ? { ...paidWhere, createdAt: { gte: since } } : paidWhere, _sum: { amountMinor: true, refundedMinor: true } });
+
+  const [invoices, allTime, today, week, month, year, pending] = await Promise.all([
     prisma.feeInvoice.findMany({ where, orderBy: { createdAt: "desc" }, take: 100, include: { player: { select: { firstName: true, lastName: true } } } }),
-    prisma.payment.aggregate({ where: { academyId, status: "PAID" }, _sum: { amountMinor: true } }),
+    collected(), collected(startOfDay), collected(startOfWeek), collected(startOfMonth), collected(startOfYear),
     prisma.feeInvoice.aggregate({ where: { academyId, status: { in: ["PENDING", "PARTIAL", "OVERDUE"] } }, _sum: { totalMinor: true, paidMinor: true } }),
   ]);
+  const net = (a: { _sum: { amountMinor: number | null; refundedMinor: number | null } }) => (a._sum.amountMinor ?? 0) - (a._sum.refundedMinor ?? 0);
   const due = (pending._sum.totalMinor ?? 0) - (pending._sum.paidMinor ?? 0);
+  const agg = allTime;
 
   return (
     <div>
@@ -39,8 +50,14 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
         }
       />
 
+      <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <StatCard label="Collected Today" value={formatMoney(net(today))} />
+        <StatCard label="This Week" value={formatMoney(net(week))} />
+        <StatCard label="This Month" value={formatMoney(net(month))} />
+        <StatCard label="This Year" value={formatMoney(net(year))} />
+      </div>
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
-        <StatCard label="Collected (all time)" value={formatMoney(agg._sum.amountMinor ?? 0)} />
+        <StatCard label="Collected (all time)" value={formatMoney(net(agg))} />
         <StatCard label="Outstanding" value={formatMoney(due)} />
         <StatCard label="Invoices" value={invoices.length} />
       </div>

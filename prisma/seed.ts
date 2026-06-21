@@ -348,6 +348,10 @@ async function main() {
   await prisma.inquiry.create({ data: { academyId, name: "Priya Desai", phone: "+91 96000 55667", email: "priya@example.com", message: "Joined after summer camp.", source: "EVENT", interestedProgram: "U14", status: "JOINED" } });
   await prisma.leadNote.create({ data: { inquiryId: lead1.id, authorId: empUser.id, body: "Called — will visit the academy this weekend for a ground tour." } });
 
+  // --- Scholarships / discounts ---
+  await prisma.scholarship.create({ data: { academyId, playerId: players[3].id, type: "MERIT", kind: "PERCENT", value: 25, reason: "Top performer — district selection", approvedById: null } });
+  await prisma.scholarship.create({ data: { academyId, playerId: players[6].id, type: "FINANCIAL", kind: "FIXED", value: 100000, reason: "Financial assistance", approvedById: null } });
+
   console.log("✅ Seed complete.");
   console.log("   Logins (password: Demo@1234): superadmin@ / coach@ / parent@ / player@ / employee@academy.test");
 }

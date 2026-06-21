@@ -7,6 +7,7 @@ import { requirePermission, requireUser, requireOwnChild, getPlayerId } from "@/
 import { audit } from "@/lib/audit";
 import { payments } from "@/lib/payments";
 import { dispatch } from "@/lib/notify";
+import { recordManualPayment, refundPayment } from "@/lib/payments/service";
 import { generateMonthlyInvoices } from "@/lib/fees/jobs";
 import { rupeesToPaise, formatMoney } from "@/lib/utils";
 
@@ -27,7 +28,7 @@ export async function generateInvoices(): Promise<void> {
   revalidatePath("/admin/fees");
 }
 
-/** Admin records a manual payment (cash/UPI/etc.). */
+/** Admin records a manual payment (cash/UPI/bank) — issues receipt + ledger entries. */
 export async function recordPayment(invoiceId: string, formData: FormData) {
   const actor = await requirePermission("fees", "edit");
   const academyId = await getAcademyId();
@@ -37,13 +38,21 @@ export async function recordPayment(invoiceId: string, formData: FormData) {
   const method = String(formData.get("method") ?? "CASH");
   if (amount <= 0) return;
 
-  await prisma.payment.create({
-    data: { academyId, invoiceId, playerId: inv.playerId, kind: "FEE", amountMinor: amount, method: method as never, status: "PAID", payerName: "Academy (manual)", description: `Payment for ${inv.invoiceNo}` },
-  });
-  await refreshInvoiceStatus(invoiceId);
-  await audit({ academyId, actorId: actor.id, action: "payment", entity: "FeeInvoice", entityId: invoiceId, detail: formatMoney(amount) });
+  const res = await recordManualPayment({ invoiceId, playerId: inv.playerId, amountMinor: amount, method, payerName: "Academy (manual)" });
+  await audit({ academyId, actorId: actor.id, action: "payment", entity: "FeeInvoice", entityId: invoiceId, detail: `${res.receiptNo} ${formatMoney(amount)}` });
   revalidatePath(`/admin/fees/${invoiceId}`);
   revalidatePath("/admin/fees");
+}
+
+/** Admin refund (full or partial). */
+export async function adminRefund(paymentId: string, formData: FormData) {
+  const actor = await requirePermission("payments", "edit");
+  const academyId = await getAcademyId();
+  const amount = rupeesToPaise(Number(formData.get("amount")) || 0);
+  const reason = String(formData.get("reason") ?? "") || null;
+  const res = await refundPayment(paymentId, amount, reason, actor.id);
+  if (res.ok) await audit({ academyId, actorId: actor.id, action: "refund", entity: "Payment", entityId: paymentId, detail: `${formatMoney(amount)} ${reason ?? ""}`.trim() });
+  revalidatePath("/admin/payments");
 }
 
 /** Parent / player self-pays the remaining balance via the payments driver. */

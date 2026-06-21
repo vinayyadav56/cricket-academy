@@ -134,6 +134,9 @@ enum PaymentMethod {
   CASH
   UPI
   CARD
+  NETBANKING
+  WALLET
+  EMI
   BANK_TRANSFER
   RAZORPAY
 }
@@ -141,8 +144,39 @@ enum PaymentMethod {
 enum PaymentStatus {
   PENDING
   PAID
+  PARTIALLY_REFUNDED
   REFUNDED
   FAILED
+}
+
+enum PaymentOrderStatus {
+  CREATED
+  PAID
+  FAILED
+}
+
+enum LedgerAccount {
+  FEE_COLLECTION
+  PAYMENT_GATEWAY
+  CASH
+  BANK
+  REFUNDS
+}
+
+enum LedgerType {
+  DEBIT
+  CREDIT
+}
+
+enum ScholarshipType {
+  MERIT
+  FINANCIAL
+  COACH_RECOMMENDATION
+}
+
+enum DiscountKind {
+  PERCENT
+  FIXED
 }
 
 enum LeaveStatus {
@@ -439,6 +473,7 @@ model Player {
   awards      MonthlyAward[]
   evaluations Evaluation[]
   eventRegs   EventRegistration[]
+  scholarships Scholarship[]
 
   @@index([academyId, status])
   @@index([academyId, category])
@@ -976,10 +1011,93 @@ model Payment {
   ref         String?
   payerName   String?
   description String?
+
+  // Gateway + receipt + payer (covers logged-in, admin and guest flows uniformly)
+  gateway          String?
+  orderId          String?
+  gatewayPaymentId String?
+  receiptNo        String?  @unique
+  payerPhone       String?
+  payerEmail       String?
+  relationship     String?
+  isGuest          Boolean  @default(false)
+  refundedMinor    Int      @default(0)
+
+  refunds     Refund[]
+  ledger      LedgerEntry[]
   createdAt   DateTime      @default(now())
 
   @@index([academyId, createdAt])
   @@index([invoiceId])
+}
+
+// Payment intent — created before redirecting to the gateway; only a verified
+// order is settled into an immutable Payment (prevents abandoned/duplicate rows).
+model PaymentOrder {
+  id           String             @id @default(cuid())
+  academyId    String
+  invoiceId    String?
+  playerId     String?
+  amountMinor  Int
+  gateway      String             @default("mock")
+  orderId      String             @unique // gateway order id
+  status       PaymentOrderStatus @default(CREATED)
+  isGuest      Boolean            @default(false)
+  payerName    String?
+  payerPhone   String?
+  payerEmail   String?
+  relationship String?
+  paymentId    String? // resulting settled Payment id
+  createdAt    DateTime           @default(now())
+
+  @@index([academyId, status])
+}
+
+model Refund {
+  id              String   @id @default(cuid())
+  academyId       String
+  paymentId       String
+  payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  amountMinor     Int
+  reason          String?
+  approvedById    String?
+  gatewayRefundId String?
+  createdAt       DateTime @default(now())
+
+  @@index([academyId])
+}
+
+// Double-entry accounting trail. Each settled payment writes a CREDIT to
+// FEE_COLLECTION and a DEBIT to the receiving account (gateway/cash/bank).
+model LedgerEntry {
+  id          String        @id @default(cuid())
+  academyId   String
+  paymentId   String?
+  payment     Payment?      @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  account     LedgerAccount
+  type        LedgerType
+  amountMinor Int
+  description String?
+  createdAt   DateTime      @default(now())
+
+  @@index([academyId, account])
+  @@index([academyId, createdAt])
+}
+
+model Scholarship {
+  id           String          @id @default(cuid())
+  academyId    String
+  playerId     String
+  player       Player          @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  type         ScholarshipType @default(MERIT)
+  kind         DiscountKind    @default(PERCENT)
+  value        Int // percent (0-100) or fixed amount in paise
+  reason       String?
+  approvedById String?
+  active       Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+
+  @@index([academyId, playerId])
 }
 
 // ---------------------------------------------------------------------------

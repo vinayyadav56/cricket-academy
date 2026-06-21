@@ -43,6 +43,19 @@ function driverFor(channel: Channel): ChannelDriver | null {
 }
 
 /**
+ * Send to an external address (email/SMS/WhatsApp) with NO in-app row — used for
+ * guest payers who have no user account. Best-effort; never throws.
+ */
+export async function notifyExternal(channel: Exclude<Channel, "INAPP">, to: string, subject: string, body: string): Promise<void> {
+  try {
+    const driver = driverFor(channel);
+    await driver?.send(to, subject, body);
+  } catch (err) {
+    console.error("[notifyExternal] failed", err);
+  }
+}
+
+/**
  * Create an in-app notification row, then (best-effort) fan out to an external
  * channel. The Notification row is the source of truth for the in-app bell.
  */

@@ -1,4 +1,3 @@
-import "server-only";
 import { prisma } from "@/lib/db";
 
 /** Append an immutable audit row. Never throws into the caller. */
