@@ -125,7 +125,10 @@ export async function completeMatch(matchId: string, formData: FormData) {
   await audit({ academyId, actorId: actor.id, action: "complete", entity: "Match", entityId: matchId, detail: resultText ?? "" });
   revalidatePath(`/admin/matches/${matchId}`);
   revalidatePath("/admin/matches");
-  redirect(`/admin/matches/${matchId}`);
+  revalidatePath(`/coach/matches/${matchId}/score`);
+  revalidatePath("/coach/matches");
+  // No redirect — the calling page (admin or coach) re-renders in place showing
+  // the completed scorecard.
 }
 
 export async function deleteMatch(matchId: string) {

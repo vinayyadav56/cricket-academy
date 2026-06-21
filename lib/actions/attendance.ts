@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { prisma, getAcademyId } from "@/lib/db";
 import { requirePermission } from "@/lib/rbac";
 import { audit } from "@/lib/audit";
@@ -26,5 +25,5 @@ export async function saveAttendance(input: { teamId: string; date: string; note
   }
   await audit({ academyId, actorId: actor.id, action: "create", entity: "AttendanceSession", entityId: session.id });
   revalidatePath("/admin/attendance");
-  redirect("/admin/attendance");
+  revalidatePath("/coach/attendance");
 }

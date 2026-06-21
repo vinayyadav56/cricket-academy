@@ -9,7 +9,7 @@ import { INVOICE_STATUS_LABELS } from "@/lib/enums";
 export const metadata = { title: "Dashboard" };
 
 export default async function AdminDashboard() {
-  await requireRole("SUPER_ADMIN", "COACH");
+  await requireRole("SUPER_ADMIN");
   const academyId = await getAcademyId();
 
   const monthStart = new Date();

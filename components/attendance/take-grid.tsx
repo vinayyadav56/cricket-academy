@@ -15,7 +15,7 @@ const STATUSES = [
   { v: "LATE", label: "L", tone: "bg-amber-500" },
 ];
 
-export function TakeAttendanceGrid({ teams }: { teams: Team[] }) {
+export function TakeAttendanceGrid({ teams, redirectTo = "/admin/attendance" }: { teams: Team[]; redirectTo?: string }) {
   const router = useRouter();
   const [teamId, setTeamId] = useState(teams[0]?.id ?? "");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
@@ -37,7 +37,7 @@ export function TakeAttendanceGrid({ teams }: { teams: Team[] }) {
     const records = members.map((m) => ({ playerId: m.playerId, status: statuses[m.playerId] ?? "PRESENT" }));
     await saveAttendance({ teamId, date, records });
     setBusy(false);
-    router.push("/admin/attendance");
+    router.push(redirectTo);
   }
 
   return (

@@ -9,7 +9,10 @@ import { audit } from "@/lib/audit";
 import { formError, type FormState } from "@/lib/form";
 
 export async function signOutAction() {
-  await signOut({ redirectTo: "/login" });
+  // Clear the session, then redirect via Next (relative path → resolves against
+  // the current origin; avoids NextAuth's URL builder falling back to localhost).
+  await signOut({ redirect: false });
+  redirect("/login");
 }
 
 /** Public parent self-registration → creates a PARENT user + profile, signs in. */

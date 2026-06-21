@@ -1,15 +1,14 @@
 import { requireRole } from "@/lib/rbac";
 import { PortalShell } from "@/components/portal/shell";
 
-// Coaches work inside the admin panel (their permission matrix limits what they
-// see). The dashboard is their landing page; the rest deep-link into /admin.
+// Self-contained coach portal — coaching tasks only, no admin chrome.
 const NAV = [
   { label: "Dashboard", href: "/coach" },
-  { label: "Teams", href: "/admin/teams" },
-  { label: "Attendance", href: "/admin/attendance" },
-  { label: "Matches", href: "/admin/matches" },
-  { label: "Players", href: "/admin/players" },
-  { label: "Rankings", href: "/admin/rankings" },
+  { label: "Teams", href: "/coach/teams" },
+  { label: "Attendance", href: "/coach/attendance" },
+  { label: "Matches", href: "/coach/matches" },
+  { label: "Players", href: "/coach/players" },
+  { label: "Rankings", href: "/coach/rankings" },
 ];
 
 export default async function CoachLayout({ children }: { children: React.ReactNode }) {

@@ -12,19 +12,13 @@ export default async function CoachDashboard() {
   const coachId = await getCoachId(user.id);
 
   const teams = coachId
-    ? await prisma.team.findMany({
-        where: { coachId },
-        include: { _count: { select: { members: true } } },
-        orderBy: { createdAt: "desc" },
-      })
+    ? await prisma.team.findMany({ where: { coachId }, include: { _count: { select: { members: true } } }, orderBy: { createdAt: "desc" } })
     : [];
-
   const teamIds = teams.map((t) => t.id);
   const [upcomingMatches, playerCount] = await Promise.all([
     prisma.match.findMany({
-      where: { OR: [{ homeTeamId: { in: teamIds } }, { awayTeamId: { in: teamIds } }], status: { in: ["SCHEDULED", "LIVE"] } },
-      orderBy: { scheduledAt: "asc" },
-      take: 5,
+      where: { OR: [{ homeTeamId: { in: teamIds } }, { awayTeamId: { in: teamIds } }], status: { in: ["SCHEDULED", "LIVE", "INNINGS_BREAK"] } },
+      orderBy: { scheduledAt: "asc" }, take: 5,
     }),
     prisma.teamMember.count({ where: { teamId: { in: teamIds } } }),
   ]);
@@ -33,32 +27,32 @@ export default async function CoachDashboard() {
     <div>
       <PageHeader
         title={`Welcome, ${user.name?.split(" ")[0] ?? "Coach"}`}
-        subtitle="Your teams, attendance and matches"
-        action={<LinkButton href="/admin/attendance/take">Take Attendance</LinkButton>}
+        subtitle="Your coaching hub — teams, attendance, matches and feedback"
+        action={<LinkButton href="/coach/attendance">Take Attendance</LinkButton>}
       />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="My Teams" value={teams.length} href="/admin/teams" />
-        <StatCard label="Players" value={playerCount} href="/admin/players" />
-        <StatCard label="Upcoming Matches" value={upcomingMatches.length} href="/admin/matches" />
-        <StatCard label="Rankings" value="View" href="/admin/rankings" />
+        <StatCard label="My Teams" value={teams.length} href="/coach/teams" />
+        <StatCard label="My Players" value={playerCount} href="/coach/players" />
+        <StatCard label="Matches to Score" value={upcomingMatches.length} href="/coach/matches" />
+        <StatCard label="Rankings" value="View" href="/coach/rankings" />
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <div>
           <SectionTitle>My Teams</SectionTitle>
           {teams.length === 0 ? (
-            <EmptyState title="No teams yet" hint="Create a team to start managing players." action={<LinkButton href="/admin/teams" size="sm">Manage Teams</LinkButton>} />
+            <EmptyState title="No teams assigned" hint="An admin assigns teams to you." />
           ) : (
             <div className="space-y-3">
               {teams.map((t) => (
                 <Card key={t.id}>
                   <div className="flex items-center justify-between">
                     <div>
-                      <Link href={`/admin/teams/${t.id}`} className="font-semibold hover:text-primary">{t.name}</Link>
+                      <Link href={`/coach/teams/${t.id}`} className="font-semibold hover:text-primary">{t.name}</Link>
                       <p className="text-xs text-muted">{t.ageGroup ?? "—"} · {t._count.members} players</p>
                     </div>
-                    <LinkButton href={`/admin/teams/${t.id}`} variant="outline" size="sm">Open</LinkButton>
+                    <LinkButton href={`/coach/teams/${t.id}`} variant="outline" size="sm">Open</LinkButton>
                   </div>
                 </Card>
               ))}
@@ -67,7 +61,7 @@ export default async function CoachDashboard() {
         </div>
 
         <div>
-          <SectionTitle>Upcoming Matches</SectionTitle>
+          <SectionTitle>Matches</SectionTitle>
           {upcomingMatches.length === 0 ? (
             <EmptyState title="No upcoming matches" />
           ) : (
@@ -76,10 +70,14 @@ export default async function CoachDashboard() {
                 <Card key={m.id}>
                   <div className="flex items-center justify-between">
                     <div>
-                      <Link href={`/admin/matches/${m.id}`} className="font-semibold hover:text-primary">{m.title}</Link>
+                      <Link href={`/coach/matches`} className="font-semibold hover:text-primary">{m.title}</Link>
                       <p className="text-xs text-muted">{formatDate(m.scheduledAt)} · {m.venue ?? "TBD"}</p>
                     </div>
-                    <span className="text-xs font-medium text-primary">{MATCH_STATUS_LABELS[m.status]}</span>
+                    {(m.status === "LIVE" || m.status === "INNINGS_BREAK" || m.status === "SCHEDULED") ? (
+                      <LinkButton href={`/coach/matches/${m.id}/score`} size="sm">Score</LinkButton>
+                    ) : (
+                      <span className="text-xs font-medium text-primary">{MATCH_STATUS_LABELS[m.status]}</span>
+                    )}
                   </div>
                 </Card>
               ))}
