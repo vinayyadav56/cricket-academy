@@ -1,0 +1,1136 @@
+// Cricket Academy Management Platform — data model
+// Postgres-only. Native enums. cuid() ids. Money stored as integer paise.
+// Multi-tenant ready: every domain row carries academyId (single academy in v1).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Role {
+  SUPER_ADMIN
+  COACH
+  PARENT
+  PLAYER
+  EMPLOYEE
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+enum PlayerStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+  GRADUATED
+  LEFT
+}
+
+enum PlayingRole {
+  BATSMAN
+  BOWLER
+  ALL_ROUNDER
+  WICKET_KEEPER
+}
+
+enum BattingStyle {
+  RIGHT_HAND
+  LEFT_HAND
+}
+
+enum BowlingStyle {
+  FAST
+  MEDIUM
+  SPIN
+  LEG_SPIN
+  OFF_SPIN
+  NONE
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum MatchType {
+  PRACTICE
+  LEAGUE
+  TOURNAMENT
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  INNINGS_BREAK
+  COMPLETED
+  ABANDONED
+}
+
+enum InningsStatus {
+  IN_PROGRESS
+  DECLARED
+  ALL_OUT
+  COMPLETED
+}
+
+enum DismissalType {
+  NOT_OUT
+  BOWLED
+  CAUGHT
+  LBW
+  RUN_OUT
+  STUMPED
+  HIT_WICKET
+  RETIRED
+}
+
+enum AttendeeType {
+  PLAYER
+  COACH
+  EMPLOYEE
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum BillingCycle {
+  DAILY
+  MONTHLY
+  QUARTERLY
+  HALF_YEARLY
+  ANNUAL
+  CUSTOM
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum PaymentMethod {
+  MOCK
+  CASH
+  UPI
+  CARD
+  BANK_TRANSFER
+  RAZORPAY
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+  FAILED
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum NotifChannel {
+  INAPP
+  EMAIL
+  SMS
+  WHATSAPP
+}
+
+enum NotifStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EventType {
+  TOURNAMENT
+  CAMP
+  TRIAL
+  WORKSHOP
+  TALENT_HUNT
+  BOWLER_HUNT
+  OTHER
+}
+
+enum EventStatus {
+  UPCOMING
+  OPEN
+  CLOSED
+  COMPLETED
+  CANCELLED
+}
+
+enum RegistrationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  WAITLIST
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  CONVERTED
+  CLOSED
+}
+
+enum RankPeriod {
+  MONTHLY
+  YEARLY
+  ALL_TIME
+}
+
+enum RankCategory {
+  OVERALL
+  BATTING
+  BOWLING
+  FIELDING
+  FITNESS
+}
+
+enum AwardCategory {
+  PLAYER_OF_MONTH
+  BEST_BATSMAN
+  BEST_BOWLER
+  BEST_ALL_ROUNDER
+  BEST_FIELDER
+  MOST_IMPROVED
+  BEST_ATTENDANCE
+}
+
+// ---------------------------------------------------------------------------
+// Tenant, settings, media, audit
+// ---------------------------------------------------------------------------
+
+model Academy {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  tagline      String?
+  logoUrl      String?
+  primaryColor String?  @default("#0f766e")
+  address      String?
+  city         String?
+  state        String?
+  pincode      String?
+  phone        String?
+  email        String?
+  currency     String   @default("INR")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  academyId String
+  key       String
+  value     String // JSON or scalar string
+  updatedAt DateTime @updatedAt
+
+  @@unique([academyId, key])
+}
+
+model Media {
+  id           String   @id @default(cuid())
+  academyId    String
+  url          String
+  provider     String   @default("mock") // mock | local | cloudinary
+  kind         String   @default("IMAGE") // IMAGE | VIDEO | DOC | SVG
+  alt          String?
+  bytes        Int      @default(0)
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  @@index([academyId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  academyId String
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([academyId, entity, entityId])
+  @@index([academyId, createdAt])
+}
+
+model RolePermission {
+  id        String   @id @default(cuid())
+  academyId String
+  role      Role
+  module    String
+  actions   String[] // subset of view/create/edit/delete/export/import/score
+  updatedAt DateTime @updatedAt
+
+  @@unique([academyId, role, module])
+}
+
+// ---------------------------------------------------------------------------
+// Users + role profiles
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String     @id @default(cuid())
+  academyId    String
+  email        String     @unique
+  phone        String?
+  passwordHash String?
+  name         String
+  role         Role       @default(PLAYER)
+  status       UserStatus @default(ACTIVE)
+  avatarUrl    String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  coach    Coach?
+  player   Player?
+  parent   Parent?
+  employee Employee?
+
+  notifications Notification[]
+
+  @@index([academyId, role])
+}
+
+model Coach {
+  id              String   @id @default(cuid())
+  academyId       String
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  qualification   String?
+  specialization  String?
+  certifications  String? // comma/JSON list
+  experienceYears Int?
+  bio             String?
+  photoUrl        String?
+  joinedAt        DateTime @default(now())
+  status          String   @default("ACTIVE")
+
+  teams            Team[]
+  sessionsTaken    AttendanceSession[]
+  attendance       AttendanceRecord[]
+  evaluations      Evaluation[]
+
+  @@index([academyId])
+}
+
+model Player {
+  id             String   @id @default(cuid())
+  academyId      String
+  userId         String?  @unique
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  registrationNo String   @unique
+
+  // Personal
+  firstName String
+  lastName  String
+  dob       DateTime?
+  gender    Gender    @default(MALE)
+  bloodGroup String?
+  aadhaar    String?
+  photoUrl   String?
+  address    String?
+  city       String?
+  state      String?
+  pincode    String?
+
+  // Parent snapshot (also linked relationally via ParentChild)
+  fatherName  String?
+  motherName  String?
+  parentPhone String?
+  parentEmail String?
+
+  // Cricket
+  playingRole  PlayingRole  @default(BATSMAN)
+  battingStyle BattingStyle @default(RIGHT_HAND)
+  bowlingStyle BowlingStyle @default(NONE)
+  category     String? // U10/U12/U14/U16/U19/SENIOR
+  batch        String?
+  jerseyNo     Int?
+  joinedAt     DateTime     @default(now())
+  status       PlayerStatus @default(TRIAL)
+
+  // Physical
+  heightCm     Float?
+  weightKg     Float?
+  fitnessScore Int    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  documents   PlayerDocument[]
+  teamMembers TeamMember[]
+  parents     ParentChild[]
+  matchPlayers MatchPlayer[]
+  matchStats  PlayerMatchStats[]
+  careerStats PlayerCareerStats?
+  attendance  AttendanceRecord[]
+  enrollments PlayerPackage[]
+  invoices    FeeInvoice[]
+  payments    Payment[]
+  rankings    RankingScore[]
+  awards      MonthlyAward[]
+  evaluations Evaluation[]
+  eventRegs   EventRegistration[]
+
+  @@index([academyId, status])
+  @@index([academyId, category])
+}
+
+model PlayerDocument {
+  id        String   @id @default(cuid())
+  playerId  String
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  label     String // Birth Certificate | Aadhaar | Medical Certificate
+  url       String
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Parent {
+  id         String   @id @default(cuid())
+  academyId  String
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  occupation String?
+  phone      String?
+  address    String?
+  createdAt  DateTime @default(now())
+
+  children ParentChild[]
+
+  @@index([academyId])
+}
+
+model ParentChild {
+  id        String   @id @default(cuid())
+  parentId  String
+  parent    Parent   @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  playerId  String
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  relation  String   @default("GUARDIAN") // FATHER | MOTHER | GUARDIAN
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([parentId, playerId])
+  @@index([playerId])
+}
+
+model Employee {
+  id          String   @id @default(cuid())
+  academyId   String
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  designation String
+  department  String? // Ground Staff | Office | Trainer | Physio
+  phone       String?
+  salaryMinor Int      @default(0)
+  joinedAt    DateTime @default(now())
+  status      String   @default("ACTIVE")
+
+  leaves     Leave[]
+  tasks      Task[]
+  attendance AttendanceRecord[]
+
+  @@index([academyId])
+}
+
+model Leave {
+  id         String      @id @default(cuid())
+  academyId  String
+  employeeId String
+  employee   Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  fromDate   DateTime
+  toDate     DateTime
+  reason     String?
+  status     LeaveStatus @default(PENDING)
+  approverId String?
+  createdAt  DateTime    @default(now())
+
+  @@index([academyId])
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  academyId   String
+  employeeId  String?
+  employee    Employee?  @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  title       String
+  description String?
+  dueDate     DateTime?
+  priority    String     @default("MEDIUM")
+  status      TaskStatus @default(TODO)
+  createdById String?
+  createdAt   DateTime   @default(now())
+
+  @@index([academyId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Teams
+// ---------------------------------------------------------------------------
+
+model Team {
+  id        String   @id @default(cuid())
+  academyId String
+  name      String
+  slug      String   @unique
+  ageGroup  String? // U12 / U16 / SENIOR
+  logoUrl   String?
+  coachId   String?
+  coach     Coach?   @relation(fields: [coachId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  members     TeamMember[]
+  homeMatches Match[]      @relation("HomeTeam")
+  awayMatches Match[]      @relation("AwayTeam")
+  stats       TeamStats?
+
+  @@index([academyId])
+}
+
+model TeamMember {
+  id         String   @id @default(cuid())
+  teamId     String
+  team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  playerId   String
+  player     Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  roleInTeam String   @default("PLAYER") // CAPTAIN | VICE_CAPTAIN | KEEPER | PLAYER
+  jerseyNo   Int?
+  joinedAt   DateTime @default(now())
+
+  @@unique([teamId, playerId])
+  @@index([playerId])
+}
+
+model TeamStats {
+  id        String @id @default(cuid())
+  teamId    String @unique
+  team      Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  played    Int    @default(0)
+  won       Int    @default(0)
+  lost      Int    @default(0)
+  tied      Int    @default(0)
+  points    Int    @default(0)
+  netRunRate Float @default(0)
+}
+
+// ---------------------------------------------------------------------------
+// Matches, scoring (ball-by-ball source of truth), stats
+// ---------------------------------------------------------------------------
+
+model Match {
+  id          String      @id @default(cuid())
+  academyId   String
+  title       String
+  matchType   MatchType   @default(PRACTICE)
+  status      MatchStatus @default(SCHEDULED)
+  venue       String?
+  oversPerSide Int        @default(20)
+  scheduledAt DateTime?
+  startedAt   DateTime?
+  endedAt     DateTime?
+
+  homeTeamId String
+  homeTeam   Team   @relation("HomeTeam", fields: [homeTeamId], references: [id], onDelete: Cascade)
+  awayTeamId String?
+  awayTeam   Team?  @relation("AwayTeam", fields: [awayTeamId], references: [id], onDelete: SetNull)
+
+  // Opponent (unregistered) — simple name when awayTeam is external
+  opponentName String?
+
+  tossWinner String? // HOME | AWAY
+  tossChoice String? // BAT | BOWL
+
+  currentInningsId String?
+  resultText       String?
+  winnerTeam       String? // HOME | AWAY | TIE | null
+  manOfMatchId     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt // drives live polling
+
+  players  MatchPlayer[]
+  innings  Innings[]
+  balls    BallEvent[]
+  stats    PlayerMatchStats[]
+  oppLines OpponentLine[]
+
+  @@index([academyId, status])
+}
+
+model MatchPlayer {
+  id           String  @id @default(cuid())
+  matchId      String
+  match        Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  playerId     String
+  player       Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  side         String  @default("HOME") // HOME | AWAY
+  battingOrder Int?
+  isPlaying    Boolean @default(true)
+  isCaptain    Boolean @default(false)
+  isKeeper     Boolean @default(false)
+
+  @@unique([matchId, playerId])
+}
+
+// Lightweight opponent stat line (no registration) — name + runs + wickets
+model OpponentLine {
+  id      String @id @default(cuid())
+  matchId String
+  match   Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  name    String
+  runs    Int    @default(0)
+  wickets Int    @default(0)
+}
+
+model Innings {
+  id          String        @id @default(cuid())
+  matchId     String
+  match       Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  inningsNo   Int
+  battingSide String // HOME | AWAY
+  totalRuns   Int           @default(0)
+  wickets     Int           @default(0)
+  legalBalls  Int           @default(0)
+  extras      Int           @default(0)
+  target      Int?
+  status      InningsStatus @default(IN_PROGRESS)
+
+  strikerId    String?
+  nonStrikerId String?
+  bowlerId     String?
+
+  balls BallEvent[]
+
+  @@unique([matchId, inningsNo])
+}
+
+model BallEvent {
+  id        String  @id @default(cuid())
+  matchId   String
+  match     Match   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  inningsId String
+  innings   Innings @relation(fields: [inningsId], references: [id], onDelete: Cascade)
+  sequence  Int // monotonic per innings, drives undo
+
+  overNo  Int
+  ballNo  Int // 1..6 legal in over
+  isLegal Boolean @default(true)
+
+  strikerId String?
+  bowlerId  String?
+
+  runs       Int     @default(0) // off the bat
+  extraType  String? // WIDE | NOBALL | BYE | LEGBYE
+  extraRuns  Int     @default(0)
+  isFour     Boolean @default(false)
+  isSix      Boolean @default(false)
+
+  isWicket      Boolean        @default(false)
+  dismissalType DismissalType?
+  outPlayerId   String?
+  fielderId     String?
+
+  commentary String?
+  createdAt  DateTime @default(now())
+
+  @@unique([inningsId, sequence])
+  @@index([matchId])
+}
+
+model PlayerMatchStats {
+  id       String @id @default(cuid())
+  academyId String
+  matchId  String
+  match    Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  playerId String
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  // Batting
+  runs      Int @default(0)
+  ballsFaced Int @default(0)
+  fours     Int @default(0)
+  sixes     Int @default(0)
+  isOut     Boolean @default(false)
+
+  // Bowling
+  ballsBowled  Int @default(0)
+  runsConceded Int @default(0)
+  wickets      Int @default(0)
+  maidens      Int @default(0)
+
+  // Fielding
+  catches    Int @default(0)
+  runOuts    Int @default(0)
+  stumpings  Int @default(0)
+
+  @@unique([matchId, playerId])
+  @@index([academyId])
+}
+
+model PlayerCareerStats {
+  id       String @id @default(cuid())
+  playerId String @unique
+  player   Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  matches  Int @default(0)
+  innings  Int @default(0)
+  runs     Int @default(0)
+  ballsFaced Int @default(0)
+  fours    Int @default(0)
+  sixes    Int @default(0)
+  fifties  Int @default(0)
+  hundreds Int @default(0)
+  highScore Int @default(0)
+  notOuts  Int @default(0)
+
+  ballsBowled  Int @default(0)
+  runsConceded Int @default(0)
+  wickets      Int @default(0)
+  bestBowlingWkts Int @default(0)
+  bestBowlingRuns Int @default(0)
+
+  catches   Int @default(0)
+  runOuts   Int @default(0)
+  stumpings Int @default(0)
+
+  manOfMatch Int @default(0)
+  updatedAt  DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Coach evaluations / fitness reports
+// ---------------------------------------------------------------------------
+
+model Evaluation {
+  id        String   @id @default(cuid())
+  academyId String
+  playerId  String
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  coachId   String?
+  coach     Coach?   @relation(fields: [coachId], references: [id], onDelete: SetNull)
+  kind      String   @default("TECHNICAL") // TECHNICAL | FITNESS | FEEDBACK
+  battingRating Int?
+  bowlingRating Int?
+  fieldingRating Int?
+  fitnessRating  Int?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([academyId, playerId])
+}
+
+// ---------------------------------------------------------------------------
+// Rankings + awards
+// ---------------------------------------------------------------------------
+
+model RankingFormula {
+  id              String  @id @default(cuid())
+  academyId       String
+  name            String  @default("Default")
+  isActive        Boolean @default(true)
+  weightRuns      Float   @default(1)
+  weightWickets   Float   @default(20)
+  weightCatches   Float   @default(8)
+  weightRunOuts   Float   @default(6)
+  weightStumpings Float   @default(8)
+  weightFitness   Float   @default(0.5)
+  weightAttendance Float  @default(0.3)
+  weightStrikeRate Float  @default(0.2)
+  weightEconomy   Float   @default(0.2)
+  minMatches      Int     @default(0)
+  updatedAt       DateTime @updatedAt
+
+  scores RankingScore[]
+
+  @@index([academyId, isActive])
+}
+
+model RankingScore {
+  id        String       @id @default(cuid())
+  academyId String
+  playerId  String
+  player    Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  period    RankPeriod   @default(MONTHLY)
+  periodKey String // 2026-06 | 2026 | ALL
+  category  RankCategory @default(OVERALL)
+  score     Float        @default(0)
+  rank      Int?
+  formulaId String?
+  formula   RankingFormula? @relation(fields: [formulaId], references: [id], onDelete: SetNull)
+  computedAt DateTime    @default(now())
+
+  @@unique([academyId, playerId, period, periodKey, category])
+  @@index([academyId, period, periodKey, category])
+}
+
+model MonthlyAward {
+  id        String        @id @default(cuid())
+  academyId String
+  periodKey String // 2026-06
+  category  AwardCategory
+  playerId  String
+  player    Player        @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  score     Float         @default(0)
+  citation  String?
+  createdAt DateTime      @default(now())
+
+  @@unique([academyId, periodKey, category])
+  @@index([academyId, periodKey])
+}
+
+// ---------------------------------------------------------------------------
+// Attendance
+// ---------------------------------------------------------------------------
+
+model AttendanceSession {
+  id        String       @id @default(cuid())
+  academyId String
+  date      DateTime
+  type      AttendeeType @default(PLAYER)
+  teamId    String?
+  batch     String?
+  note      String?
+  takenById String?
+  coach     Coach?       @relation(fields: [takenById], references: [id], onDelete: SetNull)
+  createdAt DateTime     @default(now())
+
+  records AttendanceRecord[]
+
+  @@index([academyId, date])
+}
+
+model AttendanceRecord {
+  id          String           @id @default(cuid())
+  sessionId   String
+  session     AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  attendeeType AttendeeType    @default(PLAYER)
+  playerId    String?
+  player      Player?          @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  coachId     String?
+  coach       Coach?           @relation(fields: [coachId], references: [id], onDelete: Cascade)
+  employeeId  String?
+  employee    Employee?        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  status      AttendanceStatus @default(PRESENT)
+  checkInAt   DateTime?
+
+  @@index([playerId])
+  @@index([sessionId])
+}
+
+// ---------------------------------------------------------------------------
+// Fees: packages, invoices, payments
+// ---------------------------------------------------------------------------
+
+model Package {
+  id           String       @id @default(cuid())
+  academyId    String
+  name         String
+  description  String?
+  priceMinor   Int
+  billingCycle BillingCycle @default(MONTHLY)
+  durationDays Int          @default(30)
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+
+  enrollments PlayerPackage[]
+  invoices    FeeInvoice[]
+
+  @@index([academyId])
+}
+
+model PlayerPackage {
+  id        String   @id @default(cuid())
+  academyId String
+  playerId  String
+  player    Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  packageId String
+  package   Package  @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  startDate DateTime @default(now())
+  endDate   DateTime?
+  autoRenew Boolean  @default(true)
+  status    String   @default("ACTIVE")
+
+  @@index([academyId, playerId])
+}
+
+model FeeInvoice {
+  id            String        @id @default(cuid())
+  academyId     String
+  invoiceNo     String        @unique
+  playerId      String
+  player        Player        @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  packageId     String?
+  package       Package?      @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  periodKey     String?
+  issueDate     DateTime      @default(now())
+  dueDate       DateTime
+  subtotalMinor Int           @default(0)
+  discountMinor Int           @default(0)
+  taxMinor      Int           @default(0)
+  totalMinor    Int           @default(0)
+  paidMinor     Int           @default(0)
+  status        InvoiceStatus @default(PENDING)
+  notes         String?
+  createdAt     DateTime      @default(now())
+
+  lines    FeeInvoiceLine[]
+  payments Payment[]
+
+  @@index([academyId, status])
+  @@index([playerId])
+}
+
+model FeeInvoiceLine {
+  id            String @id @default(cuid())
+  invoiceId     String
+  invoice       FeeInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description   String
+  qty           Int    @default(1)
+  unitPriceMinor Int   @default(0)
+  taxRate       Float  @default(0)
+  lineTotalMinor Int   @default(0)
+}
+
+// Immutable ledger row; snapshot fields keep it self-contained.
+model Payment {
+  id          String        @id @default(cuid())
+  academyId   String
+  invoiceId   String?
+  invoice     FeeInvoice?   @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  playerId    String?
+  player      Player?       @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  kind        String        @default("FEE") // FEE | EVENT | OTHER
+  amountMinor Int
+  method      PaymentMethod @default(MOCK)
+  status      PaymentStatus @default(PAID)
+  ref         String?
+  payerName   String?
+  description String?
+  createdAt   DateTime      @default(now())
+
+  @@index([academyId, createdAt])
+  @@index([invoiceId])
+}
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
+
+model Notification {
+  id        String       @id @default(cuid())
+  academyId String
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  title     String
+  body      String?
+  channel   NotifChannel @default(INAPP)
+  status    NotifStatus  @default(PENDING)
+  readAt    DateTime?
+  createdAt DateTime     @default(now())
+
+  @@index([userId, readAt])
+}
+
+// ---------------------------------------------------------------------------
+// Public website / CMS
+// ---------------------------------------------------------------------------
+
+model CmsPage {
+  id             String        @id @default(cuid())
+  academyId      String
+  slug           String        @unique
+  title          String
+  status         ContentStatus @default(DRAFT)
+  seoTitle       String?
+  seoDescription String?
+  updatedAt      DateTime      @updatedAt
+  createdAt      DateTime      @default(now())
+
+  blocks CmsBlock[]
+}
+
+model CmsBlock {
+  id        String  @id @default(cuid())
+  pageId    String
+  page      CmsPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  type      String // HERO | RICH_TEXT | FEATURE_GRID | STATS | CTA | GALLERY_REF | COACH_GRID
+  data      Json
+  sortOrder Int     @default(0)
+  isVisible Boolean @default(true)
+}
+
+model Banner {
+  id        String   @id @default(cuid())
+  academyId String
+  placement String   @default("HOME_HERO") // HOME_HERO | ANNOUNCEMENT_BAR
+  title     String?
+  subtitle  String?
+  imageUrl  String?
+  linkUrl   String?
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([academyId, placement, active])
+}
+
+model NewsPost {
+  id          String        @id @default(cuid())
+  academyId   String
+  slug        String        @unique
+  title       String
+  excerpt     String?
+  body        String?
+  coverUrl    String?
+  category    String?       @default("NEWS")
+  status      ContentStatus @default(DRAFT)
+  publishedAt DateTime?
+  authorId    String?
+  createdAt   DateTime      @default(now())
+
+  @@index([academyId, status, publishedAt])
+}
+
+model Announcement {
+  id          String   @id @default(cuid())
+  academyId   String
+  title       String
+  body        String
+  audience    String   @default("ALL") // ALL | PLAYERS | PARENTS | COACHES | EMPLOYEES
+  pinned      Boolean  @default(false)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([academyId, audience])
+}
+
+model GalleryAlbum {
+  id        String   @id @default(cuid())
+  academyId String
+  slug      String   @unique
+  title     String
+  category  String?  @default("GENERAL") // MATCH | PRACTICE | EVENT | COACH | PLAYER
+  coverUrl  String?
+  eventId   String?
+  createdAt DateTime @default(now())
+
+  items GalleryItem[]
+
+  @@index([academyId])
+}
+
+model GalleryItem {
+  id        String       @id @default(cuid())
+  albumId   String
+  album     GalleryAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  url       String
+  kind      String       @default("IMAGE") // IMAGE | VIDEO
+  caption   String?
+  sortOrder Int          @default(0)
+}
+
+model Event {
+  id          String      @id @default(cuid())
+  academyId   String
+  slug        String      @unique
+  title       String
+  description String?
+  type        EventType   @default(CAMP)
+  startDate   DateTime
+  endDate     DateTime?
+  regStart    DateTime?
+  regEnd      DateTime?
+  venue       String?
+  capacity    Int?
+  feeMinor    Int         @default(0)
+  coverUrl    String?
+  status      EventStatus @default(UPCOMING)
+  resultText  String?
+  createdAt   DateTime    @default(now())
+
+  registrations EventRegistration[]
+  inquiries     Inquiry[]
+
+  @@index([academyId, status, startDate])
+}
+
+model EventRegistration {
+  id        String             @id @default(cuid())
+  academyId String
+  eventId   String
+  event     Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  playerId  String?
+  player    Player?            @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  name      String
+  phone     String
+  email     String?
+  age       Int?
+  message   String?
+  status    RegistrationStatus @default(PENDING)
+  paymentId String?
+  createdAt DateTime           @default(now())
+
+  @@index([academyId, eventId])
+}
+
+model Inquiry {
+  id        String        @id @default(cuid())
+  academyId String
+  name      String
+  phone     String
+  email     String?
+  subject   String?
+  message   String
+  eventId   String?
+  event     Event?        @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  status    InquiryStatus @default(NEW)
+  createdAt DateTime      @default(now())
+
+  @@index([academyId, status])
+}
