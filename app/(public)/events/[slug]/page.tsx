@@ -3,8 +3,22 @@ import { prisma, getAcademyId } from "@/lib/db";
 import { PageHero } from "@/components/site/page-hero";
 import { Card, Badge } from "@/components/ui";
 import { EventRegisterForm } from "@/components/site/event-register-form";
+import { EventJsonLd } from "@/components/seo/json-ld";
+import { buildMetadata, siteUrl } from "@/lib/seo";
 import { formatDate, formatMoney } from "@/lib/utils";
 import { EVENT_TYPE_LABELS, EVENT_STATUS_LABELS } from "@/lib/enums";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  try {
+    const academyId = await getAcademyId();
+    const event = await prisma.event.findFirst({ where: { slug, academyId } });
+    if (event) return buildMetadata({ title: event.title, description: event.description ?? undefined, ogImage: event.coverUrl, path: `/events/${slug}` });
+  } catch {}
+  return buildMetadata({ title: "Event", path: `/events/${slug}` });
+}
 
 export default async function EventDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const academyId = await getAcademyId();
@@ -16,6 +30,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ sl
 
   return (
     <>
+      <EventJsonLd name={event.title} description={event.description} startDate={event.startDate.toISOString()} endDate={event.endDate?.toISOString()} location={event.venue} url={`${siteUrl()}/events/${slug}`} />
       <PageHero title={event.title} subtitle={`${EVENT_TYPE_LABELS[event.type]} · ${formatDate(event.startDate)}`} />
       <section className="mx-auto grid max-w-6xl gap-8 px-4 py-12 lg:grid-cols-3">
         <div className="lg:col-span-2">

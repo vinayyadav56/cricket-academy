@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { siteUrl } from "@/lib/seo";
 
 const siteName = process.env.NEXT_PUBLIC_SITE_NAME || "Nextgen Cricket Academy";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: {
-    default: `${siteName} — Cricket Academy Management`,
+    default: `${siteName} — Cricket Academy`,
     template: `%s · ${siteName}`,
   },
   description:
-    "Professional cricket academy management platform — players, coaching, matches, performance analytics, rankings, fees and more.",
+    "Professional cricket academy — coaching, digital scorecards, performance analytics, BCCI-style rankings and a clear pathway from juniors to seniors.",
+  openGraph: { siteName, type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 // Apply persisted theme before paint to avoid a flash.

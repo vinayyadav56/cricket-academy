@@ -248,13 +248,49 @@ async function main() {
   await recomputeRankings(academyId, monthKey());
   await generateMonthlyAwards(academyId, monthKey());
 
-  // CMS
-  await prisma.banner.create({ data: { academyId, placement: "HOME_HERO", title: "Where future cricket stars are made.", subtitle: "Premier Cricket Academy", active: true } });
-  await prisma.newsPost.createMany({ data: [
-    { academyId, slug: "u16-wins-district-cup", title: "U16 Warriors win the District Cup!", excerpt: "A thrilling final saw our U16 team lift the trophy.", body: "Our U16 Warriors put on a dominant performance to win the district championship in a nail-biting final.", status: "PUBLISHED", publishedAt: new Date(), category: "ACHIEVEMENT" },
-    { academyId, slug: "summer-camp-2026-open", title: "Summer Camp 2026 registrations open", excerpt: "Join our flagship summer coaching camp.", body: "Registrations are now open for the 2026 summer camp across all age groups. Limited seats available.", status: "PUBLISHED", publishedAt: new Date(Date.now() - 864e5), category: "NEWS" },
-    { academyId, slug: "new-bowling-machines", title: "New bowling machines installed", excerpt: "State-of-the-art training equipment added.", body: "We have upgraded our nets with two new programmable bowling machines for advanced practice.", status: "PUBLISHED", publishedAt: new Date(Date.now() - 2 * 864e5), category: "NEWS" },
+  // --- Academy contact fields + OTP dummy code ---
+  await prisma.academy.update({ where: { id: academyId }, data: {
+    whatsappPhone: "+919810000000",
+    mapEmbedUrl: "https://www.google.com/maps?q=Gurugram%2C+Haryana&output=embed",
+    youtubeUrl: "https://www.youtube.com/@cricket",
+    ogImageUrl: "https://placehold.co/1200x630/0f766e/ffffff?text=Nextgen+Cricket+Academy",
+  } });
+  await prisma.setting.create({ data: { academyId, key: "otp.dummyCode", value: "123456" } });
+
+  // --- Featured players (first 5 active) ---
+  for (const p of players.filter((p) => p.status === "ACTIVE").slice(0, 5)) {
+    await prisma.player.update({ where: { id: p.id }, data: { isFeatured: true } });
+  }
+
+  // --- Coach feedback (evaluations) ---
+  const evalNotes = [
+    "Excellent head position and balance at the crease. Work on rotating strike against spin.",
+    "Strong yorker in the death overs. Focus on a consistent run-up rhythm.",
+    "Great agility in the field. Keep building core strength for endurance.",
+    "Improved shot selection this month. Add the cover drive to your repertoire.",
+  ];
+  for (let i = 0; i < 4; i++) {
+    const p = players[[0, 1, 2, 5][i]];
+    await prisma.evaluation.create({ data: { academyId, playerId: p.id, coachId: coaches[i % coaches.length].id, kind: rand(["TECHNICAL", "FITNESS", "FEEDBACK"]), battingRating: ri(5, 9), bowlingRating: ri(4, 8), fieldingRating: ri(5, 9), fitnessRating: ri(6, 9), notes: evalNotes[i], visibleToParent: true } });
+  }
+
+  // --- Banners (hero slider) ---
+  await prisma.banner.createMany({ data: [
+    { academyId, placement: "HOME_HERO", title: "Where future cricket stars are made.", subtitle: "Premier Cricket Academy", imageUrl: "https://placehold.co/1600x600/0f766e/ffffff?text=Nextgen+Cricket", sortOrder: 0, active: true },
+    { academyId, placement: "HOME_HERO", title: "Summer Camp 2026 — Registrations Open", subtitle: "Limited Seats Available", imageUrl: "https://placehold.co/1600x600/115e59/ffffff?text=Summer+Camp+2026", sortOrder: 1, active: true, linkUrl: "/events/summer-camp-2026" },
+    { academyId, placement: "HOME_HERO", title: "Train with certified BCCI coaches", subtitle: "All Age Groups U10–Senior", imageUrl: "https://placehold.co/1600x600/134e4a/ffffff?text=Expert+Coaching", sortOrder: 2, active: true, linkUrl: "/coaches" },
   ] });
+
+  // --- News + Blog (unified) ---
+  await prisma.newsPost.createMany({ data: [
+    { academyId, slug: "u16-wins-district-cup", title: "U16 Warriors win the District Cup!", excerpt: "A thrilling final saw our U16 team lift the trophy.", body: "Our U16 Warriors put on a dominant performance to win the district championship in a nail-biting final.", status: "PUBLISHED", publishedAt: new Date(), category: "Player Achievements", type: "NEWS" },
+    { academyId, slug: "summer-camp-2026-open", title: "Summer Camp 2026 registrations open", excerpt: "Join our flagship summer coaching camp.", body: "Registrations are now open for the 2026 summer camp across all age groups. Limited seats available.", status: "PUBLISHED", publishedAt: new Date(Date.now() - 864e5), category: "Academy News", type: "NEWS" },
+    { academyId, slug: "new-bowling-machines", title: "New bowling machines installed", excerpt: "State-of-the-art training equipment added.", body: "We have upgraded our nets with two new programmable bowling machines for advanced practice.", status: "PUBLISHED", publishedAt: new Date(Date.now() - 2 * 864e5), category: "Academy News", type: "NEWS" },
+    { academyId, slug: "5-batting-drills-for-timing", title: "5 batting drills to improve your timing", excerpt: "Simple drills any young batter can practise at home.", body: "1. Shadow batting in front of a mirror.\n2. Drop-and-hit with a partner.\n3. Tennis-ball throwdowns.\n4. One-bounce wall rebounds.\n5. Slow-motion drives focusing on the swing path.", status: "PUBLISHED", publishedAt: new Date(Date.now() - 3 * 864e5), category: "Batting Tips", type: "BLOG", seoDescription: "Five easy batting drills to sharpen your timing and shot-making.", keywords: "batting tips, cricket drills, timing" },
+    { academyId, slug: "fast-bowling-basics", title: "Fast bowling basics: building a smooth run-up", excerpt: "Rhythm beats raw speed — here's how to find yours.", body: "A repeatable run-up is the foundation of fast bowling. Start with a consistent number of strides, keep your head still, and accelerate gradually into a strong front-foot brace.", status: "PUBLISHED", publishedAt: new Date(Date.now() - 4 * 864e5), category: "Bowling Tips", type: "BLOG" },
+    { academyId, slug: "nutrition-for-young-cricketers", title: "Nutrition for young cricketers", excerpt: "Fuel the right way for long days at the ground.", body: "Hydration, complex carbs before play, and protein for recovery. Avoid sugary drinks during matches and prioritise whole foods.", status: "PUBLISHED", publishedAt: new Date(Date.now() - 5 * 864e5), category: "Nutrition", type: "BLOG" },
+  ] });
+
   await prisma.announcement.createMany({ data: [
     { academyId, title: "Fee due reminder", body: "Monthly fees for this month are due by the 10th.", audience: "PARENTS", pinned: true },
     { academyId, title: "Holiday notice", body: "The academy will remain closed on national holidays.", audience: "ALL" },
@@ -265,7 +301,52 @@ async function main() {
   ] });
   const album = await prisma.galleryAlbum.create({ data: { academyId, slug: "match-day-highlights", title: "Match Day Highlights", category: "MATCH" } });
   await prisma.galleryItem.createMany({ data: [1, 2, 3, 4, 5, 6].map((i) => ({ albumId: album.id, url: `https://placehold.co/600x400?text=Match+${i}`, caption: `Match moment ${i}`, sortOrder: i })) });
-  await prisma.inquiry.create({ data: { academyId, name: "Amit Kapoor", phone: "+91 99888 77665", email: "amit@example.com", subject: "Admission for my son", message: "I would like to enroll my 12-year-old. Please share details." } });
+
+  // --- Testimonials ---
+  await prisma.testimonial.createMany({ data: [
+    { academyId, authorName: "Suresh Sharma", role: "Parent", quote: "My son's game has transformed in six months. The coaches genuinely care and the analytics help us track real progress.", rating: 5, sortOrder: 0 },
+    { academyId, authorName: "Ananya Rao", role: "Parent", quote: "Loved the transparency — I can see attendance, performance and coach feedback right from my phone.", rating: 5, sortOrder: 1 },
+    { academyId, authorName: "Kabir Singh", role: "Player (U19)", quote: "The fitness program and video analysis took my bowling to the next level. Got selected for district trials!", rating: 5, sortOrder: 2 },
+    { academyId, authorName: "Vivek Industries", role: "Sponsor", quote: "Proud to support an academy that develops both skill and character.", rating: 5, sortOrder: 3 },
+  ] });
+
+  // --- Sponsors ---
+  await prisma.sponsor.createMany({ data: [
+    { academyId, name: "Vivek Industries", logoUrl: "https://placehold.co/200x80?text=Vivek", tier: "PLATINUM", sortOrder: 0 },
+    { academyId, name: "SportsGear Co", logoUrl: "https://placehold.co/200x80?text=SportsGear", tier: "GOLD", sortOrder: 1 },
+    { academyId, name: "FitFuel", logoUrl: "https://placehold.co/200x80?text=FitFuel", tier: "SILVER", sortOrder: 2 },
+    { academyId, name: "City Bank", logoUrl: "https://placehold.co/200x80?text=City+Bank", tier: "PARTNER", sortOrder: 3 },
+  ] });
+
+  // --- Featured videos ---
+  await prisma.featuredVideo.createMany({ data: [
+    { academyId, title: "Academy Highlights 2026", youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", category: "HIGHLIGHTS", sortOrder: 0 },
+    { academyId, title: "Batting Masterclass with our Head Coach", youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", category: "TIPS", sortOrder: 1 },
+    { academyId, title: "Inside a Training Session", youtubeUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", category: "TRAINING", sortOrder: 2 },
+  ] });
+
+  // --- Facilities ---
+  await prisma.facility.createMany({ data: [
+    { academyId, name: "Turf Nets", icon: "🏟️", description: "Six all-weather turf practice nets.", sortOrder: 0 },
+    { academyId, name: "Bowling Machines", icon: "🎯", description: "Programmable machines for pace and spin practice.", sortOrder: 1 },
+    { academyId, name: "Fitness Center", icon: "💪", description: "Strength & conditioning gym with trainers.", sortOrder: 2 },
+    { academyId, name: "Video Analysis Room", icon: "🎥", description: "Frame-by-frame technique analysis.", sortOrder: 3 },
+  ] });
+
+  // --- Achievements ---
+  await prisma.achievement.createMany({ data: [
+    { academyId, title: "District U16 Champions", year: 2026, level: "DISTRICT", sortOrder: 0 },
+    { academyId, title: "3 players selected for State U19 camp", year: 2026, level: "STATE", sortOrder: 1 },
+    { academyId, title: "Best Academy Award", year: 2025, level: "DISTRICT", sortOrder: 2 },
+    { academyId, title: "1 player in National U16 probables", year: 2025, level: "NATIONAL", sortOrder: 3 },
+  ] });
+
+  // --- Leads (across sources & statuses) ---
+  const lead1 = await prisma.inquiry.create({ data: { academyId, name: "Amit Kapoor", phone: "+91 99888 77665", email: "amit@example.com", subject: "Admission for my son", message: "I would like to enroll my 12-year-old. Please share details.", source: "WEBSITE_CONTACT", status: "NEW" } });
+  await prisma.inquiry.create({ data: { academyId, name: "Neha Gupta", phone: "+91 98111 22334", email: "neha@example.com", subject: "Free Trial Request", message: "My daughter wants to try a session.", source: "FREE_TRIAL", interestedProgram: "U12", status: "CONTACTED", assignedToId: empUser.id } });
+  await prisma.inquiry.create({ data: { academyId, name: "Rohit Malhotra", phone: "+91 97000 11223", subject: "Join Academy", message: "Interested in the U16 batch.", source: "JOIN_ACADEMY", interestedProgram: "U16", status: "INTERESTED", assignedToId: empUser.id } });
+  await prisma.inquiry.create({ data: { academyId, name: "Priya Desai", phone: "+91 96000 55667", email: "priya@example.com", message: "Joined after summer camp.", source: "EVENT", interestedProgram: "U14", status: "JOINED" } });
+  await prisma.leadNote.create({ data: { inquiryId: lead1.id, authorId: empUser.id, body: "Called — will visit the academy this weekend for a ground tour." } });
 
   console.log("✅ Seed complete.");
   console.log("   Logins (password: Demo@1234): superadmin@ / coach@ / parent@ / player@ / employee@academy.test");

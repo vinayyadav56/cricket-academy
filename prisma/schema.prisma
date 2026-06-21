@@ -205,8 +205,31 @@ enum RegistrationStatus {
 enum InquiryStatus {
   NEW
   CONTACTED
+  INTERESTED
+  JOINED
+  REJECTED
   CONVERTED
   CLOSED
+}
+
+enum LeadSource {
+  WEBSITE_CONTACT
+  JOIN_ACADEMY
+  FREE_TRIAL
+  EVENT
+  REFERRAL
+  WALK_IN
+  OTHER
+}
+
+enum OtpPurpose {
+  CHILD_LINK
+  PARENT_REGISTER
+}
+
+enum ContentType {
+  NEWS
+  BLOG
 }
 
 enum RankPeriod {
@@ -250,6 +273,10 @@ model Academy {
   pincode      String?
   phone        String?
   email        String?
+  whatsappPhone String?
+  mapEmbedUrl  String?
+  youtubeUrl   String?
+  ogImageUrl   String?
   currency     String   @default("INR")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -393,6 +420,7 @@ model Player {
   heightCm     Float?
   weightKg     Float?
   fitnessScore Int    @default(0)
+  isFeatured   Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -755,6 +783,7 @@ model Evaluation {
   fieldingRating Int?
   fitnessRating  Int?
   notes     String?
+  visibleToParent Boolean @default(true)
   createdAt DateTime @default(now())
 
   @@index([academyId, playerId])
@@ -985,6 +1014,9 @@ model CmsPage {
   status         ContentStatus @default(DRAFT)
   seoTitle       String?
   seoDescription String?
+  keywords       String?
+  ogImageUrl     String?
+  canonicalUrl   String?
   updatedAt      DateTime      @updatedAt
   createdAt      DateTime      @default(now())
 
@@ -1027,12 +1059,18 @@ model NewsPost {
   body        String?
   coverUrl    String?
   category    String?       @default("NEWS")
+  type        ContentType   @default(NEWS)
   status      ContentStatus @default(DRAFT)
   publishedAt DateTime?
   authorId    String?
+  seoTitle       String?
+  seoDescription String?
+  keywords       String?
+  ogImageUrl     String?
+  canonicalUrl   String?
   createdAt   DateTime      @default(now())
 
-  @@index([academyId, status, publishedAt])
+  @@index([academyId, type, status, publishedAt])
 }
 
 model Announcement {
@@ -1129,8 +1167,118 @@ model Inquiry {
   message   String
   eventId   String?
   event     Event?        @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  source           LeadSource @default(WEBSITE_CONTACT)
+  interestedProgram String?
+  assignedToId     String?
   status    InquiryStatus @default(NEW)
   createdAt DateTime      @default(now())
 
+  leadNotes LeadNote[]
+
   @@index([academyId, status])
+  @@index([academyId, source])
+}
+
+model LeadNote {
+  id        String   @id @default(cuid())
+  inquiryId String
+  inquiry   Inquiry  @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  authorId  String?
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([inquiryId])
+}
+
+// ---------------------------------------------------------------------------
+// OTP (parent registration + child linking)
+// ---------------------------------------------------------------------------
+
+model OtpToken {
+  id         String     @id @default(cuid())
+  academyId  String
+  phone      String
+  purpose    OtpPurpose
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int        @default(0)
+  createdAt  DateTime   @default(now())
+
+  @@index([phone, purpose])
+}
+
+// ---------------------------------------------------------------------------
+// Marketing content (public website)
+// ---------------------------------------------------------------------------
+
+model Testimonial {
+  id         String   @id @default(cuid())
+  academyId  String
+  authorName String
+  role       String? // Parent | Player | Sponsor
+  quote      String
+  photoUrl   String?
+  rating     Int?     @default(5)
+  sortOrder  Int      @default(0)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@index([academyId, active])
+}
+
+model Sponsor {
+  id         String   @id @default(cuid())
+  academyId  String
+  name       String
+  logoUrl    String?
+  websiteUrl String?
+  tier       String? // PLATINUM | GOLD | SILVER | PARTNER
+  sortOrder  Int      @default(0)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@index([academyId, active])
+}
+
+model FeaturedVideo {
+  id         String   @id @default(cuid())
+  academyId  String
+  title      String
+  youtubeUrl String
+  category   String? // HIGHLIGHTS | TRAINING | TIPS
+  sortOrder  Int      @default(0)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@index([academyId, active])
+}
+
+model Facility {
+  id          String   @id @default(cuid())
+  academyId   String
+  name        String
+  description String?
+  imageUrl    String?
+  icon        String?
+  sortOrder   Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([academyId, active])
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  academyId   String
+  title       String
+  description String?
+  year        Int?
+  level       String? // DISTRICT | STATE | NATIONAL | ACADEMY
+  playerId    String?
+  imageUrl    String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([academyId])
 }

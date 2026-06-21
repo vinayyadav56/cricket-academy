@@ -31,10 +31,14 @@ export default async function ParentDashboard() {
 
   return (
     <div>
-      <PageHeader title={`Hello, ${user.name?.split(" ")[0] ?? "Parent"}`} subtitle="Your children's cricket journey" />
+      <PageHeader
+        title={`Hello, ${user.name?.split(" ")[0] ?? "Parent"}`}
+        subtitle="Your children's cricket journey"
+        action={<LinkButton href="/parent/add-child">+ Add Child</LinkButton>}
+      />
 
       {children.length === 0 ? (
-        <EmptyState title="No children linked yet" hint="Contact the academy to link your child's profile." />
+        <EmptyState title="No children linked yet" hint="Link your child's profile securely with OTP verification." action={<LinkButton href="/parent/add-child" size="sm">+ Add Child</LinkButton>} />
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
           {children.map(({ player, id }) => {

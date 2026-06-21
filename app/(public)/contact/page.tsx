@@ -22,6 +22,11 @@ export default async function ContactPage() {
           {academy?.phone && <Info icon={<Phone size={18} />} label="Phone" value={academy.phone} />}
           {academy?.email && <Info icon={<Mail size={18} />} label="Email" value={academy.email} />}
           {academy?.address && <Info icon={<MapPin size={18} />} label="Address" value={academy.address} />}
+          {academy?.mapEmbedUrl && (
+            <div className="overflow-hidden rounded-xl border border-line">
+              <iframe src={academy.mapEmbedUrl} title="Map" className="h-64 w-full" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+            </div>
+          )}
         </div>
       </section>
     </>

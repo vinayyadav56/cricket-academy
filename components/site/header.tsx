@@ -9,10 +9,13 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { label: "About", href: "/about" },
   { label: "Programs", href: "/programs" },
+  { label: "Coaches", href: "/coaches" },
   { label: "Teams", href: "/teams" },
+  { label: "Matches", href: "/matches" },
   { label: "Rankings", href: "/rankings" },
   { label: "Events", href: "/events" },
   { label: "Gallery", href: "/gallery" },
+  { label: "Blog", href: "/blog" },
   { label: "News", href: "/news" },
   { label: "Contact", href: "/contact" },
 ];
@@ -37,6 +40,9 @@ export function SiteHeader({ brand }: { brand: string }) {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <Link href="/register" className="hidden rounded-lg border border-line px-3 py-2 text-sm font-medium hover:bg-surface-2 sm:inline-block">
+            Register
+          </Link>
           <Link href="/login" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-fg hover:opacity-90">
             Login
           </Link>

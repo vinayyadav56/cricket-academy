@@ -61,6 +61,31 @@ export const parentSchema = z.object({
   address: optionalStr,
 });
 
+export const registerParentSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  phone: z.string().trim().min(7, "Valid mobile number required"),
+  email: z.string().trim().email("Valid email required"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export const evaluationSchema = z.object({
+  kind: z.enum(["TECHNICAL", "FITNESS", "FEEDBACK"]).default("TECHNICAL"),
+  battingRating: z.coerce.number().int().min(0).max(10).optional(),
+  bowlingRating: z.coerce.number().int().min(0).max(10).optional(),
+  fieldingRating: z.coerce.number().int().min(0).max(10).optional(),
+  fitnessRating: z.coerce.number().int().min(0).max(10).optional(),
+  notes: z.string().trim().min(1, "Notes are required"),
+  visibleToParent: z.coerce.boolean().default(true),
+});
+
+export const leadSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  phone: z.string().trim().min(7, "Valid phone required"),
+  email: optionalStr,
+  interestedProgram: optionalStr,
+  message: optionalStr,
+});
+
 export const employeeSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
   email: z.string().trim().email("Valid email required"),
@@ -119,11 +144,16 @@ export const inquirySchema = z.object({
 // --- CMS / News / Announcements ---
 export const newsSchema = z.object({
   title: z.string().trim().min(1, "Title is required"),
+  type: z.enum(["NEWS", "BLOG"]).default("NEWS"),
   excerpt: optionalStr,
   body: optionalStr,
   category: optionalStr,
   coverUrl: optionalStr,
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("DRAFT"),
+  seoTitle: optionalStr,
+  seoDescription: optionalStr,
+  keywords: optionalStr,
+  ogImageUrl: optionalStr,
 });
 
 export const announcementSchema = z.object({

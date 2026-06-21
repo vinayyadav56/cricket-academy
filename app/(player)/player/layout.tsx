@@ -6,6 +6,7 @@ const NAV = [
   { label: "Stats", href: "/player/stats" },
   { label: "Matches", href: "/player/matches" },
   { label: "Attendance", href: "/player/attendance" },
+  { label: "Feedback", href: "/player/feedback" },
   { label: "Fees", href: "/player/fees" },
   { label: "Achievements", href: "/player/achievements" },
 ];

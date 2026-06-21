@@ -3,10 +3,13 @@ import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
 import { prisma, getAcademyId } from "@/lib/db";
 import { requirePermission } from "@/lib/rbac";
-import { PageHeader, Card, SectionTitle, Avatar, StatusBadge, EmptyState } from "@/components/ui";
+import { PageHeader, Card, SectionTitle, Avatar, StatusBadge, EmptyState, Button, Badge } from "@/components/ui";
 import { DeleteButton } from "@/components/delete-button";
+import { setPlayerFeatured } from "@/lib/actions/marketing";
 import { PlayerForm } from "@/components/players/player-form";
 import { DocumentUploader } from "@/components/players/document-uploader";
+import { EvaluationForm } from "@/components/evaluations/evaluation-form";
+import { EvaluationList } from "@/components/evaluations/evaluation-list";
 import { updatePlayer, deletePlayer } from "@/lib/actions/players";
 import { ageFrom, formatDate, battingAverage, strikeRate } from "@/lib/utils";
 import { PLAYER_STATUS_LABELS } from "@/lib/enums";
@@ -23,6 +26,7 @@ export default async function PlayerDetailPage({ params }: { params: Promise<{ i
       careerStats: true,
       teamMembers: { include: { team: { select: { id: true, name: true } } } },
       parents: { include: { parent: { include: { user: { select: { name: true } } } } } },
+      evaluations: { orderBy: { createdAt: "desc" }, include: { coach: { include: { user: { select: { name: true } } } } } },
     },
   });
   if (!player) notFound();
@@ -37,6 +41,10 @@ export default async function PlayerDetailPage({ params }: { params: Promise<{ i
         action={
           <>
             <StatusBadge status={player.status} map={PLAYER_STATUS_LABELS} />
+            {player.isFeatured && <Badge tone="amber">★ Featured</Badge>}
+            <form action={setPlayerFeatured.bind(null, id, !player.isFeatured)}>
+              <Button type="submit" variant="outline" size="sm">{player.isFeatured ? "Unfeature" : "Feature on site"}</Button>
+            </form>
             <DeleteButton action={deletePlayer.bind(null, id)} label="Delete" />
           </>
         }
@@ -107,6 +115,18 @@ export default async function PlayerDetailPage({ params }: { params: Promise<{ i
               )}
             </div>
           </Card>
+        </div>
+      </div>
+
+      {/* Coach feedback */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Card>
+          <SectionTitle>Add Coach Feedback</SectionTitle>
+          <EvaluationForm playerId={id} />
+        </Card>
+        <div>
+          <SectionTitle>Feedback History</SectionTitle>
+          <EvaluationList items={player.evaluations} playerId={id} />
         </div>
       </div>
     </div>

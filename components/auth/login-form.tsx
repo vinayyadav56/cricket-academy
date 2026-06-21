@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { loginAction } from "@/app/(auth)/login/actions";
 import { Button } from "@/components/ui";
 
@@ -35,6 +36,10 @@ export function LoginForm() {
           {pending ? "Signing in…" : "Sign in"}
         </Button>
       </form>
+
+      <p className="mt-4 text-center text-sm text-muted">
+        New parent? <Link href="/register" className="font-medium text-primary">Create an account</Link>
+      </p>
 
       <div className="mt-6 rounded-lg border border-line bg-surface-2 p-3 text-xs text-muted">
         <p className="mb-1 font-semibold">Demo accounts · password <code>Demo@1234</code></p>

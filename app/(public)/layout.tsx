@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { SiteHeader } from "@/components/site/header";
 import { SiteFooter } from "@/components/site/footer";
+import { WhatsAppButton } from "@/components/site/whatsapp-button";
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const academy = await prisma.academy.findFirst().catch(() => null);
@@ -11,6 +12,7 @@ export default async function PublicLayout({ children }: { children: React.React
       <SiteHeader brand={brand} />
       <div className="flex-1">{children}</div>
       <SiteFooter brand={brand} academy={academy ?? undefined} />
+      <WhatsAppButton phone={academy?.whatsappPhone || academy?.phone} />
     </div>
   );
 }

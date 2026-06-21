@@ -10,7 +10,7 @@ export default async function NewsPage() {
   let posts: any[] = [];
   try {
     const academyId = await getAcademyId();
-    posts = await prisma.newsPost.findMany({ where: { academyId, status: "PUBLISHED" }, orderBy: { publishedAt: "desc" } });
+    posts = await prisma.newsPost.findMany({ where: { academyId, status: "PUBLISHED", type: "NEWS" }, orderBy: { publishedAt: "desc" } });
   } catch {}
 
   return (

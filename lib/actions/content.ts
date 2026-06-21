@@ -16,7 +16,7 @@ export async function createNews(_prev: FormState, formData: FormData): Promise<
   let v;
   try { v = assertValid(newsSchema, Object.fromEntries(formData)); } catch (e) { return formError(e instanceof Error ? e.message : "Invalid"); }
   const post = await prisma.newsPost.create({
-    data: { academyId, slug: uniqueSlug(v.title), title: v.title, excerpt: v.excerpt ?? null, body: v.body ?? null, category: v.category ?? "NEWS", coverUrl: v.coverUrl ?? null, status: v.status, publishedAt: v.status === "PUBLISHED" ? new Date() : null, authorId: actor.id },
+    data: { academyId, slug: uniqueSlug(v.title), title: v.title, type: v.type, excerpt: v.excerpt ?? null, body: v.body ?? null, category: v.category ?? "NEWS", coverUrl: v.coverUrl ?? null, status: v.status, publishedAt: v.status === "PUBLISHED" ? new Date() : null, authorId: actor.id, seoTitle: v.seoTitle ?? null, seoDescription: v.seoDescription ?? null, keywords: v.keywords ?? null, ogImageUrl: v.ogImageUrl ?? null },
   });
   await audit({ academyId, actorId: actor.id, action: "create", entity: "NewsPost", entityId: post.id, detail: v.title });
   revalidatePath("/admin/news");
@@ -31,7 +31,7 @@ export async function updateNews(id: string, _prev: FormState, formData: FormDat
   const existing = await prisma.newsPost.findUnique({ where: { id }, select: { publishedAt: true } });
   await prisma.newsPost.update({
     where: { id },
-    data: { title: v.title, excerpt: v.excerpt ?? null, body: v.body ?? null, category: v.category ?? "NEWS", coverUrl: v.coverUrl ?? null, status: v.status, publishedAt: v.status === "PUBLISHED" ? existing?.publishedAt ?? new Date() : null },
+    data: { title: v.title, type: v.type, excerpt: v.excerpt ?? null, body: v.body ?? null, category: v.category ?? "NEWS", coverUrl: v.coverUrl ?? null, status: v.status, publishedAt: v.status === "PUBLISHED" ? existing?.publishedAt ?? new Date() : null, seoTitle: v.seoTitle ?? null, seoDescription: v.seoDescription ?? null, keywords: v.keywords ?? null, ogImageUrl: v.ogImageUrl ?? null },
   });
   await audit({ academyId, actorId: actor.id, action: "update", entity: "NewsPost", entityId: id });
   revalidatePath("/admin/news");

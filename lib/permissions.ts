@@ -22,6 +22,7 @@ export type ModuleKey =
   | "packages"
   | "fees"
   | "payments"
+  | "evaluations"
   | "cms"
   | "banners"
   | "events"
@@ -29,6 +30,11 @@ export type ModuleKey =
   | "gallery"
   | "news"
   | "announcements"
+  | "testimonials"
+  | "sponsors"
+  | "videos"
+  | "facilities"
+  | "achievements"
   | "media"
   | "users"
   | "roles"
@@ -59,8 +65,13 @@ export const MODULES: ModuleDef[] = [
   { key: "events", label: "Events", href: "/admin/events", group: "Website" },
   { key: "inquiries", label: "Inquiries", href: "/admin/inquiries", group: "Website" },
   { key: "gallery", label: "Gallery", href: "/admin/gallery", group: "Website" },
-  { key: "news", label: "News", href: "/admin/news", group: "Website" },
+  { key: "news", label: "News & Blog", href: "/admin/news", group: "Website" },
   { key: "announcements", label: "Announcements", href: "/admin/announcements", group: "Website" },
+  { key: "testimonials", label: "Testimonials", href: "/admin/testimonials", group: "Website" },
+  { key: "sponsors", label: "Sponsors", href: "/admin/sponsors", group: "Website" },
+  { key: "videos", label: "Videos", href: "/admin/videos", group: "Website" },
+  { key: "facilities", label: "Facilities", href: "/admin/facilities", group: "Website" },
+  { key: "achievements", label: "Achievements", href: "/admin/achievements", group: "Website" },
   { key: "media", label: "Media", href: "/admin/media", group: "Website" },
   { key: "reports", label: "Reports", href: "/admin/reports", group: "System" },
   { key: "users", label: "Users", href: "/admin/users", group: "System" },
@@ -85,6 +96,7 @@ export const DEFAULT_PERMISSIONS: Record<RoleKey, PermissionMatrix> = {
     analytics: ["view"],
     rankings: ["view", "create", "edit"],
     awards: ["view", "create"],
+    evaluations: ["view", "create", "edit"],
     attendance: ["view", "create", "edit"],
     events: ["view"],
   },
